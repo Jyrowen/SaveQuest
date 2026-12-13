@@ -16,9 +16,10 @@ import '../widgets/savings_charts.dart';
 import '../widgets/smart_savings_widgets.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, this.onOpenQuests});
+  const HomeScreen({super.key, this.onOpenQuests, this.onOpenMilestones});
 
   final VoidCallback? onOpenQuests;
+  final VoidCallback? onOpenMilestones;
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +30,7 @@ class HomeScreen extends StatelessWidget {
     final recentTransactions = [...records.transactions]
       ..sort((left, right) => right.date.compareTo(left.date));
     final featuredGoal = goals.isEmpty ? null : goals.first;
-    final goalNames = {
-      for (final goal in records.goals) goal.id: goal.name,
-    };
+    final goalNames = {for (final goal in records.goals) goal.id: goal.name};
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
@@ -53,19 +52,15 @@ class HomeScreen extends StatelessWidget {
                   Expanded(
                     child: PrimaryButton(
                       label: '+ Add Savings',
-                      onPressed: () => _openTransaction(
-                        context,
-                        TransactionKind.deposit,
-                      ),
+                      onPressed: () =>
+                          _openTransaction(context, TransactionKind.deposit),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => _openTransaction(
-                        context,
-                        TransactionKind.withdrawal,
-                      ),
+                      onPressed: () =>
+                          _openTransaction(context, TransactionKind.withdrawal),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.ink,
                         side: const BorderSide(color: AppColors.ink),
@@ -83,11 +78,13 @@ class HomeScreen extends StatelessWidget {
               SectionHeading(
                 title: 'Savings goal',
                 trailing: TextButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const GoalFormScreen(),
-                    ),
-                  ),
+                  onPressed: featuredGoal == null
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const GoalFormScreen(),
+                          ),
+                        )
+                      : onOpenMilestones,
                   child: Text(featuredGoal == null ? 'Create' : 'View goals'),
                 ),
               ),
@@ -106,7 +103,8 @@ class HomeScreen extends StatelessWidget {
                   savedCentavos: records.savedForGoalCentavos(featuredGoal.id),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => GoalDetailsScreen(goalId: featuredGoal.id),
+                      builder: (_) =>
+                          GoalDetailsScreen(goalId: featuredGoal.id),
                     ),
                   ),
                 ),
@@ -146,21 +144,23 @@ class HomeScreen extends StatelessWidget {
                   ),
                 )
               else
-                ...recentTransactions.take(4).map(
-                  (transaction) => Column(
-                    children: [
-                      TransactionListTile(
-                        transaction: transaction,
-                        goalName: transaction.goalId == null
-                            ? null
-                            : goalNames[transaction.goalId],
-                        onTap: () =>
-                            showTransactionDetails(context, transaction),
+                ...recentTransactions
+                    .take(4)
+                    .map(
+                      (transaction) => Column(
+                        children: [
+                          TransactionListTile(
+                            transaction: transaction,
+                            goalName: transaction.goalId == null
+                                ? null
+                                : goalNames[transaction.goalId],
+                            onTap: () =>
+                                showTransactionDetails(context, transaction),
+                          ),
+                          const Divider(height: 1),
+                        ],
                       ),
-                      const Divider(height: 1),
-                    ],
-                  ),
-                ),
+                    ),
             ],
           ),
         ),

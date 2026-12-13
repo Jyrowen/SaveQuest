@@ -22,17 +22,17 @@ class _MilestonesScreenState extends State<MilestonesScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final goals = controller.account!.records.goals
-        .where((goal) => !goal.isArchived)
-        .toList();
-    final visibleGoals = goals.where((goal) {
+    final allGoals = controller.account!.records.goals;
+    final activeGoals = allGoals.where((goal) => !goal.isArchived).toList();
+    final visibleGoals = allGoals.where((goal) {
+      if (_selectedTab == 2) return goal.isArchived;
+      if (goal.isArchived) return false;
       final saved = controller.savedForGoalCentavos(goal.id);
       return _selectedTab == 0
           ? saved < goal.targetCentavos
           : saved >= goal.targetCentavos;
-    }).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    final savedAcrossGoals = goals.fold(
+    }).toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final savedAcrossGoals = activeGoals.fold(
       0,
       (total, goal) => total + controller.savedForGoalCentavos(goal.id),
     );
@@ -56,6 +56,11 @@ class _MilestonesScreenState extends State<MilestonesScreen> {
                     label: 'Completed',
                     selected: _selectedTab == 1,
                     onTap: () => setState(() => _selectedTab = 1),
+                  ),
+                  _GoalTab(
+                    label: 'Archived',
+                    selected: _selectedTab == 2,
+                    onTap: () => setState(() => _selectedTab = 2),
                   ),
                 ],
               ),
@@ -115,38 +120,36 @@ class _MilestonesScreenState extends State<MilestonesScreen> {
                   child: Text(
                     _selectedTab == 0
                         ? 'No active goals yet.'
-                        : 'No completed goals yet.',
+                        : _selectedTab == 1
+                        ? 'No completed goals yet.'
+                        : 'No archived goals yet.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: AppColors.muted),
                   ),
                 )
               else
-                ...visibleGoals.map(
-                  (goal) {
-                    final saved = controller.savedForGoalCentavos(goal.id);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                        children: [
-                          GoalProgressCard(
-                            goal: goal,
-                            savedCentavos: saved,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    GoalDetailsScreen(goalId: goal.id),
-                              ),
+                ...visibleGoals.map((goal) {
+                  final saved = controller.savedForGoalCentavos(goal.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      children: [
+                        GoalProgressCard(
+                          goal: goal,
+                          savedCentavos: saved,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  GoalDetailsScreen(goalId: goal.id),
                             ),
                           ),
-                          GoalSavingsPlan(
-                            goal: goal,
-                            savedCentavos: saved,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
+                        ),
+                        if (!goal.isArchived)
+                          GoalSavingsPlan(goal: goal, savedCentavos: saved),
+                      ],
+                    ),
+                  );
+                }),
               const SizedBox(height: 4),
               OutlinedButton(
                 onPressed: () => Navigator.of(context).push(

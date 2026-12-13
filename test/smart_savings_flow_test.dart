@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:savequest/data/account_repository.dart';
 import 'package:savequest/data/financial_models.dart';
 import 'package:savequest/data/password_hasher.dart';
+import 'package:savequest/screens/goal_details_screen.dart';
 import 'package:savequest/state/app_controller.dart';
 import 'package:savequest/widgets/savings_charts.dart';
 import 'package:savequest/widgets/smart_savings_widgets.dart';
@@ -53,6 +54,15 @@ void main() {
     await tester.tap(find.text('Smart savings'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('round-up-expense')));
+    await tester.enterText(
+      find.byKey(const Key('round-up-expense')),
+      '100.001',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Enter a valid amount with at most two decimal places.'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byKey(const Key('round-up-expense')), '100.01');
     await tester.pumpAndSettle();
 
@@ -145,5 +155,90 @@ void main() {
     expect(controller.availableSavingsCentavos, 5000);
     expect(controller.savedForGoalCentavos(goal.id), 5000);
     expect(controller.totalXp, xpBeforeAllocation);
+  });
+
+  testWidgets('goal allocation and release validate, confirm, and report', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 895));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final controller = AppController(
+      LocalAccountRepository(
+        preferences: preferences,
+        passwordHasher: PasswordHasher(iterations: 10000),
+      ),
+    );
+    late SavingsGoal goal;
+    await tester.runAsync(() async {
+      await controller.register(
+        displayName: 'Allocation Saver',
+        username: 'allocationsaver',
+        password: 'sample-password',
+      );
+      await controller.finishProfileSetup(displayName: 'Allocation Saver');
+      goal = await controller.createGoal(name: 'Travel', targetCentavos: 10000);
+      await controller.addTransaction(
+        kind: TransactionKind.deposit,
+        amountCentavos: 2000,
+        category: 'Allowance',
+        date: DateTime.now(),
+      );
+    });
+    final totalBeforeMovement = controller.totalSavingsCentavos;
+    final xpBeforeMovement = controller.totalXp;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: controller,
+        child: MaterialApp(home: GoalDetailsScreen(goalId: goal.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Allocate'));
+    await tester.tap(find.text('Allocate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Available · ₱20.00'), findsOneWidget);
+    expect(
+      find.text(
+        'Moves available savings into this goal. Total savings and deposit XP do not change.',
+      ),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField).last, '25.00');
+    await tester.tap(find.text('Review allocation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter an amount from ₱0.01 to ₱20.00.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '15.00');
+    await tester.tap(find.text('Review allocation'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm allocation'), findsOneWidget);
+    await tester.tap(find.text('Confirm allocation'));
+    await tester.pumpAndSettle();
+    expect(find.text('₱15.00 allocated to Travel.'), findsOneWidget);
+    expect(controller.totalSavingsCentavos, totalBeforeMovement);
+    expect(controller.availableSavingsCentavos, 500);
+    expect(controller.savedForGoalCentavos(goal.id), 1500);
+    expect(controller.totalXp, xpBeforeMovement);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Release'));
+    await tester.tap(find.text('Release'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '5.00');
+    await tester.tap(find.text('Review release'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm release'), findsOneWidget);
+    await tester.tap(find.text('Confirm release'));
+    await tester.pumpAndSettle();
+    expect(find.text('₱5.00 released to available savings.'), findsOneWidget);
+    expect(controller.totalSavingsCentavos, totalBeforeMovement);
+    expect(controller.availableSavingsCentavos, 1000);
+    expect(controller.savedForGoalCentavos(goal.id), 1000);
+    expect(controller.totalXp, xpBeforeMovement);
   });
 }

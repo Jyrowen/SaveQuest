@@ -56,6 +56,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('View goals'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved across goals'), findsOneWidget);
+    expect(find.text('+ New Goal'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomNavigationBar),
+        matching: find.text('Home'),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('+ Add Savings'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(0), '20.25');
@@ -95,5 +106,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Purchase'), findsOneWidget);
     expect(find.text('Allowance'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BottomNavigationBar),
+        matching: find.text('Milestones'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Archive goal'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Archived'));
+    await tester.pumpAndSettle();
+    expect(find.text('Laptop'), findsOneWidget);
+    await tester.tap(find.text('Laptop'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Archived goal · view-only. Financial history is preserved.'),
+      findsOneWidget,
+    );
+    expect(find.text('Add Deposit'), findsNothing);
+    expect(controller.account!.records.transactions, hasLength(2));
+    expect(controller.totalSavingsCentavos, 975);
   });
 }

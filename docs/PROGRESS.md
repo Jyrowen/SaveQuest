@@ -27,9 +27,17 @@
 ## Validation
 
 - `flutter analyze` — passed; no issues found.
-- `flutter test` — passed; all 38 tests.
+- `flutter test` — passed; all 40 tests.
 - Focused Smart Savings flows and financial invariants are covered by tests, including migration, allocation caps/rounding, suggestions, chart calculations, round-up confirmation, and reward consistency.
 - No dependencies were added. No web build or Android tooling was run.
+
+## Final usability audit
+
+- Home **View goals** now selects the existing Milestones tab instead of opening the goal form. Milestones has an **Archived** filter; archived goal details retain history and are view-only.
+- Allocation/release now explain internal movement and disabled states, cap entry at available balance/goal headroom, validate amounts, require confirmation, and show success feedback. Allocation planning reports when no savings are available.
+- Invalid round-up amounts show inline validation rather than leaving the confirmation action silently disabled.
+- Widget regression tests exercise Home-to-goals navigation, archive/history access, allocation and release validation/confirmation, and invalid round-up input.
+- Final `flutter analyze` passed; `flutter test` passed all 40 tests. Chrome and Android were not manually verified.
 
 ## Known issues and implementation interpretations
 

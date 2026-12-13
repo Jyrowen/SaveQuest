@@ -35,15 +35,16 @@ class GoalDetailsScreen extends StatelessWidget {
     final goal = foundGoal;
 
     final saved = controller.savedForGoalCentavos(goal.id);
-    final remaining = (goal.targetCentavos - saved).clamp(0, goal.targetCentavos);
-    final transactions = controller.account!.records.transactions
-        .where((transaction) => transaction.goalId == goal.id)
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
-    final allocationMovements = controller
-        .account!
-        .records
-        .allocationMovements
+    final remaining = (goal.targetCentavos - saved).clamp(
+      0,
+      goal.targetCentavos,
+    );
+    final transactions =
+        controller.account!.records.transactions
+            .where((transaction) => transaction.goalId == goal.id)
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+    final allocationMovements = controller.account!.records.allocationMovements
         .where((movement) => movement.goalId == goal.id)
         .toList();
 
@@ -67,102 +68,136 @@ class GoalDetailsScreen extends StatelessWidget {
                     savedCentavos: saved,
                     remainingCentavos: remaining,
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: PrimaryButton(
-                          label: 'Add Deposit',
-                          onPressed: () => _openTransaction(
-                            context,
-                            goal,
-                            TransactionKind.deposit,
-                          ),
-                        ),
+                  if (goal.isArchived)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 14),
+                      child: Text(
+                        'Archived goal · view-only. Financial history is preserved.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _openTransaction(
-                            context,
-                            goal,
-                            TransactionKind.withdrawal,
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.ink,
-                            side: const BorderSide(color: AppColors.ink),
-                            minimumSize: const Size.fromHeight(52),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text('Withdraw'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _GoalActionButton(
-                          label: 'Edit',
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => GoalFormScreen(goal: goal),
+                    )
+                  else ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: PrimaryButton(
+                            label: 'Add Deposit',
+                            onPressed: () => _openTransaction(
+                              context,
+                              goal,
+                              TransactionKind.deposit,
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _GoalActionButton(
-                          label: goal.isPaused ? 'Resume' : 'Pause',
-                          onPressed: () => _togglePause(context, goal),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _GoalActionButton(
-                          label: 'Archive',
-                          onPressed: () => _archive(context, goal),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _GoalActionButton(
-                          label: 'Allocate',
-                          onPressed: () => showGoalMovementForm(
-                            context,
-                            goal: goal,
-                            isAllocation: true,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _openTransaction(
+                              context,
+                              goal,
+                              TransactionKind.withdrawal,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.ink,
+                              side: const BorderSide(color: AppColors.ink),
+                              minimumSize: const Size.fromHeight(52),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Withdraw'),
                           ),
-                          isEnabled: !goal.isArchived &&
-                              !goal.isPaused &&
-                              saved < goal.targetCentavos &&
-                              controller.availableSavingsCentavos > 0,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _GoalActionButton(
-                          label: 'Release',
-                          onPressed: () => showGoalMovementForm(
-                            context,
-                            goal: goal,
-                            isAllocation: false,
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _GoalActionButton(
+                            label: 'Edit',
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => GoalFormScreen(goal: goal),
+                              ),
+                            ),
                           ),
-                          isEnabled: !goal.isArchived && saved > 0,
                         ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _GoalActionButton(
+                            label: goal.isPaused ? 'Resume' : 'Pause',
+                            onPressed: () => _togglePause(context, goal),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _GoalActionButton(
+                            label: 'Archive',
+                            onPressed: () => _archive(context, goal),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _GoalActionButton(
+                            label: 'Allocate',
+                            onPressed: () => showGoalMovementForm(
+                              context,
+                              goal: goal,
+                              isAllocation: true,
+                            ),
+                            isEnabled:
+                                !goal.isPaused &&
+                                saved < goal.targetCentavos &&
+                                controller.availableSavingsCentavos > 0,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _GoalActionButton(
+                            label: 'Release',
+                            onPressed: () => showGoalMovementForm(
+                              context,
+                              goal: goal,
+                              isAllocation: false,
+                            ),
+                            isEnabled: saved > 0,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      goal.isPaused
+                          ? saved > 0
+                                ? 'Paused goal · Resume to allocate. You can still release allocated savings.'
+                                : 'Paused goal · Resume to allocate. No savings are currently allocated to release.'
+                          : saved >= goal.targetCentavos
+                          ? 'Goal reached · Release allocated savings to make it available again.'
+                          : controller.availableSavingsCentavos <= 0
+                          ? saved > 0
+                                ? 'No available savings to allocate. Add a deposit or release savings from another goal.'
+                                : 'No available savings to allocate or goal balance to release. Add a deposit to get started.'
+                          : saved <= 0
+                          ? 'No goal allocation to release yet. Allocate available savings or assign a deposit to this goal.'
+                          : 'Allocation and release move savings internally; total savings and deposit XP do not change.',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 12,
+                        height: 1.35,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                   const SizedBox(height: 30),
-                  Text('Goal transactions', style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'Goal transactions',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 6),
                   if (transactions.isEmpty)
                     const Padding(
@@ -208,10 +243,8 @@ class GoalDetailsScreen extends StatelessWidget {
   ) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => TransactionFormScreen(
-          initialKind: kind,
-          initialGoalId: goal.id,
-        ),
+        builder: (_) =>
+            TransactionFormScreen(initialKind: kind, initialGoalId: goal.id),
       ),
     );
   }
@@ -237,7 +270,10 @@ class GoalDetailsScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(goal.name, style: Theme.of(dialogContext).textTheme.titleMedium),
+            Text(
+              goal.name,
+              style: Theme.of(dialogContext).textTheme.titleMedium,
+            ),
             const SizedBox(height: 8),
             Text(
               '${formatPhp(saved)} saved · ${formatPhp(goal.targetCentavos)} target',
@@ -274,7 +310,8 @@ class GoalDetailsScreen extends StatelessWidget {
   }
 
   void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -303,7 +340,13 @@ class _GoalSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(goal.name, style: Theme.of(context).textTheme.titleMedium),
-          if (goal.isPaused) ...[
+          if (goal.isArchived) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'Archived · view-only',
+              style: TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
+          ] else if (goal.isPaused) ...[
             const SizedBox(height: 4),
             const Text(
               'Paused',
@@ -336,7 +379,10 @@ class _GoalSummaryCard extends StatelessWidget {
                 child: _GoalAmount(label: 'Saved', value: savedCentavos),
               ),
               Expanded(
-                child: _GoalAmount(label: 'Remaining', value: remainingCentavos),
+                child: _GoalAmount(
+                  label: 'Remaining',
+                  value: remainingCentavos,
+                ),
               ),
             ],
           ),
@@ -349,7 +395,10 @@ class _GoalSummaryCard extends StatelessWidget {
           ],
           if (goal.description.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(goal.description, style: const TextStyle(color: AppColors.muted)),
+            Text(
+              goal.description,
+              style: const TextStyle(color: AppColors.muted),
+            ),
           ],
         ],
       ),

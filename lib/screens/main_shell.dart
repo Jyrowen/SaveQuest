@@ -29,7 +29,9 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final account = context.watch<AppController>().account!;
-    final title = _selectedIndex == 0 ? 'Hi, ${account.displayName}' : _modules[_selectedIndex].$1;
+    final title = _selectedIndex == 0
+        ? 'Hi, ${account.displayName}'
+        : _modules[_selectedIndex].$1;
     final initial = account.displayName.trim().substring(0, 1).toUpperCase();
     return Scaffold(
       body: SafeArea(
@@ -85,16 +87,18 @@ class _MainShellState extends State<MainShell> {
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   'Demo account · sample data only',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.muted,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.muted),
                 ),
               ),
             Expanded(
               child: IndexedStack(
                 index: _selectedIndex,
                 children: [
-                  HomeScreen(onOpenQuests: () => _selectTab(1)),
+                  HomeScreen(
+                    onOpenQuests: () => _selectTab(1),
+                    onOpenMilestones: () => _selectTab(2),
+                  ),
                   QuestsScreen(onOpenMilestones: () => _selectTab(2)),
                   const MilestonesScreen(),
                   const RewardsScreen(),
@@ -112,9 +116,18 @@ class _MainShellState extends State<MainShell> {
           currentIndex: _selectedIndex,
           onTap: _selectTab,
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: 'Home'),
-            BottomNavigationBarItem(icon: Icon(Icons.bookmark_border), label: 'Quests'),
-            BottomNavigationBarItem(icon: Icon(Icons.flag_outlined), label: 'Milestones'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bookmark_border),
+              label: 'Quests',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.flag_outlined),
+              label: 'Milestones',
+            ),
             BottomNavigationBarItem(
               icon: Icon(Icons.card_giftcard_outlined),
               label: 'Rewards',

@@ -144,7 +144,9 @@ class _RoundUpCalculatorState extends State<RoundUpCalculator> {
 
   @override
   Widget build(BuildContext context) {
-    final expense = parseCentavos(_expenseController.text);
+    final expenseText = _expenseController.text.trim();
+    final expense = parseCentavos(expenseText);
+    final invalidExpense = expenseText.isNotEmpty && expense == null;
     final difference = expense == null
         ? null
         : calculateRoundUpCentavos(
@@ -180,10 +182,13 @@ class _RoundUpCalculatorState extends State<RoundUpCalculator> {
             key: const Key('round-up-expense'),
             controller: _expenseController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Expense amount',
               prefixText: '₱ ',
               hintText: '0.00',
+              errorText: invalidExpense
+                  ? 'Enter a valid amount with at most two decimal places.'
+                  : null,
             ),
             onChanged: (_) => setState(() => _errorMessage = null),
           ),
@@ -560,6 +565,13 @@ class _AllocationPlannerSheetState extends State<_AllocationPlannerSheet> {
       );
       return;
     }
+    if (records.availableSavingsCentavos <= 0) {
+      setState(() {
+        _preview = null;
+        _errorMessage = 'No available savings to allocate. Add a deposit or release savings from another goal.';
+      });
+      return;
+    }
     try {
       final preview = previewGoalAllocation(
         records: records,
@@ -619,6 +631,7 @@ class _AllocationPlannerSheetState extends State<_AllocationPlannerSheet> {
       ),
     );
     if (confirmation != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _isApplying = true;
       _errorMessage = null;
@@ -630,7 +643,14 @@ class _AllocationPlannerSheetState extends State<_AllocationPlannerSheet> {
             ? AllocationMovementSource.manual
             : AllocationMovementSource.preset,
       );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Allocation saved. Total savings are unchanged.'),
+          ),
+        );
+        Navigator.of(context).pop();
+      }
     } on AccountRepositoryException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
     } finally {
@@ -729,12 +749,18 @@ class _GoalMovementSheetState extends State<_GoalMovementSheet> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AppController>();
-    final maximum = widget.isAllocation
-        ? (widget.goal.targetCentavos -
-                  controller.savedForGoalCentavos(widget.goal.id))
-              .clamp(0, widget.goal.targetCentavos)
-        : controller.savedForGoalCentavos(widget.goal.id);
+    final saved = controller.savedForGoalCentavos(widget.goal.id);
     final available = controller.availableSavingsCentavos;
+    final goalRemaining = (widget.goal.targetCentavos - saved).clamp(
+      0,
+      widget.goal.targetCentavos,
+    );
+    final maximum =
+        widget.goal.isArchived || (widget.isAllocation && widget.goal.isPaused)
+        ? 0
+        : widget.isAllocation
+        ? (available < goalRemaining ? available : goalRemaining)
+        : saved;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -757,21 +783,50 @@ class _GoalMovementSheetState extends State<_GoalMovementSheet> {
                 : 'Goal allocation · ${formatPhp(maximum)}',
             style: const TextStyle(color: AppColors.muted, fontSize: 12),
           ),
+          const SizedBox(height: 8),
+          Text(
+            widget.isAllocation
+                ? 'Moves available savings into this goal. Total savings and deposit XP do not change.'
+                : 'Moves this goal allocation back to available savings. Total savings and deposit XP do not change.',
+            style: const TextStyle(
+              color: AppColors.muted,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+          if (maximum <= 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              widget.goal.isArchived
+                  ? 'Archived goals are view-only.'
+                  : widget.isAllocation && widget.goal.isPaused
+                  ? 'Resume this goal before allocating savings.'
+                  : widget.isAllocation && goalRemaining <= 0
+                  ? 'This goal has reached its target.'
+                  : widget.isAllocation
+                  ? 'No available savings to allocate.'
+                  : 'This goal has no allocation to release.',
+              style: const TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
+          ],
           const SizedBox(height: 14),
           TextField(
             controller: _amountController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Amount',
               prefixText: '₱ ',
               hintText: '0.00',
+              helperText: maximum > 0
+                  ? 'Enter up to ${formatPhp(maximum)}'
+                  : null,
             ),
             onChanged: (_) => setState(() => _errorMessage = null),
           ),
           FormError(message: _errorMessage),
           const SizedBox(height: 14),
           PrimaryButton(
-            label: widget.isAllocation ? 'Allocate' : 'Release',
+            label: widget.isAllocation ? 'Review allocation' : 'Review release',
             isLoading: _isSaving,
             onPressed: maximum <= 0 ? null : _save,
           ),
@@ -786,12 +841,60 @@ class _GoalMovementSheetState extends State<_GoalMovementSheet> {
       setState(() => _errorMessage = 'Enter a valid amount greater than zero.');
       return;
     }
+    final controller = context.read<AppController>();
+    final saved = controller.savedForGoalCentavos(widget.goal.id);
+    final available = controller.availableSavingsCentavos;
+    final goalRemaining = (widget.goal.targetCentavos - saved).clamp(
+      0,
+      widget.goal.targetCentavos,
+    );
+    final maximum =
+        widget.goal.isArchived || (widget.isAllocation && widget.goal.isPaused)
+        ? 0
+        : widget.isAllocation
+        ? (available < goalRemaining ? available : goalRemaining)
+        : saved;
+    if (amount > maximum) {
+      setState(
+        () => _errorMessage =
+            'Enter an amount from ${formatPhp(1)} to ${formatPhp(maximum)}.',
+      );
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          widget.isAllocation
+              ? 'Allocation confirmation'
+              : 'Release confirmation',
+        ),
+        content: Text(
+          widget.isAllocation
+              ? 'Move ${formatPhp(amount)} from available savings to ${widget.goal.name}? Total savings and deposit XP will not change.'
+              : 'Move ${formatPhp(amount)} from ${widget.goal.name} back to available savings? Total savings and deposit XP will not change.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Review'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              widget.isAllocation ? 'Confirm allocation' : 'Confirm release',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _isSaving = true;
       _errorMessage = null;
     });
     try {
-      final controller = context.read<AppController>();
       if (widget.isAllocation) {
         await controller.allocateToGoals({widget.goal.id: amount});
       } else {
@@ -800,7 +903,18 @@ class _GoalMovementSheetState extends State<_GoalMovementSheet> {
           amountCentavos: amount,
         );
       }
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.isAllocation
+                  ? '${formatPhp(amount)} allocated to ${widget.goal.name}.'
+                  : '${formatPhp(amount)} released to available savings.',
+            ),
+          ),
+        );
+        Navigator.of(context).pop();
+      }
     } on AccountRepositoryException catch (error) {
       if (mounted) setState(() => _errorMessage = error.message);
     } finally {
