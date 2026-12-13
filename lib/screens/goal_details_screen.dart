@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../utils/financial_format.dart';
 import '../widgets/app_controls.dart';
 import '../widgets/financial_widgets.dart';
+import '../widgets/smart_savings_widgets.dart';
 import 'goal_form_screen.dart';
 import 'transaction_form_screen.dart';
 
@@ -39,6 +40,12 @@ class GoalDetailsScreen extends StatelessWidget {
         .where((transaction) => transaction.goalId == goal.id)
         .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
+    final allocationMovements = controller
+        .account!
+        .records
+        .allocationMovements
+        .where((movement) => movement.goalId == goal.id)
+        .toList();
 
     return Scaffold(
       body: SafeArea(
@@ -123,6 +130,37 @@ class GoalDetailsScreen extends StatelessWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _GoalActionButton(
+                          label: 'Allocate',
+                          onPressed: () => showGoalMovementForm(
+                            context,
+                            goal: goal,
+                            isAllocation: true,
+                          ),
+                          isEnabled: !goal.isArchived &&
+                              !goal.isPaused &&
+                              saved < goal.targetCentavos &&
+                              controller.availableSavingsCentavos > 0,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _GoalActionButton(
+                          label: 'Release',
+                          onPressed: () => showGoalMovementForm(
+                            context,
+                            goal: goal,
+                            isAllocation: false,
+                          ),
+                          isEnabled: !goal.isArchived && saved > 0,
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 30),
                   Text('Goal transactions', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 6),
@@ -148,6 +186,12 @@ class GoalDetailsScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                  const SizedBox(height: 22),
+                  Text(
+                    'Allocation history',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  GoalAllocationHistory(movements: allocationMovements),
                 ],
               ),
             ),
@@ -200,7 +244,7 @@ class GoalDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             const Text(
-              'This goal leaves your active list. Savings and transaction history stay recorded.',
+              'This goal leaves your active list. Remaining allocations return to available savings; transaction history stays recorded.',
             ),
           ],
         ),
@@ -341,14 +385,19 @@ class _GoalAmount extends StatelessWidget {
 }
 
 class _GoalActionButton extends StatelessWidget {
-  const _GoalActionButton({required this.label, required this.onPressed});
+  const _GoalActionButton({
+    required this.label,
+    required this.onPressed,
+    this.isEnabled = true,
+  });
 
   final String label;
   final VoidCallback onPressed;
+  final bool isEnabled;
 
   @override
   Widget build(BuildContext context) => OutlinedButton(
-    onPressed: onPressed,
+    onPressed: isEnabled ? onPressed : null,
     style: OutlinedButton.styleFrom(
       foregroundColor: AppColors.ink,
       backgroundColor: AppColors.paper,

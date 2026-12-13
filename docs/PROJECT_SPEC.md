@@ -18,6 +18,9 @@ SaveQuest is a local personal-savings tracker with gamification. It records acti
 - Quests: Daily/Weekly/Milestone; all nine reference quests; detail overlays, applicable start/abandon actions, activity-based progress, date boundaries, automatic XP, and no duplicate rewards.
 - Rewards: XP, level/progress, XP history, and First Deposit, Consistency, Goal Getter, Quest Champion, Streak Keeper with activity-based locked states.
 - The optional demo account is separate from ordinary accounts; its sample records never prefill a normal registration.
+- Home displays total, available, and goal-allocated savings. Internal allocation/release is recorded separately from deposits and withdrawals; it must not change total savings, count toward deposit quests, or appear as external chart activity. Archiving releases remaining allocation without deleting transaction history.
+- Smart Savings includes a seven-day savings-balance chart, available/goal distribution donut, current-week deposit/withdrawal chart, and a manual round-up calculator. Round-up deposits require explicit confirmation that the user set aside the suggested difference.
+- Goal planning provides daily/weekly savings suggestions when a deadline exists. Allocation plans offer Balanced 50/30/20, Goal-focused 70/20/10, Flexible 30/20/50, and custom priority/secondary percentages, with preview, confirmation, target caps, and remaining funds kept available.
 - Daily quest periods reset at local midnight; weekly periods reset Monday at local midnight. Savings quests count qualifying deposits. A started Review Spending quest completes when transaction history is visited.
 - Award XP automatically once per eligible quest period. Level 1 starts at 0 XP; each subsequent level requires 100 additional XP. Preserve the rewards displayed on the reference quests.
 - Goal-linked withdrawals reduce both the goal's saved amount and total savings. A completed goal becomes active again if its saved amount falls below target. Paused goals retain savings and can resume. Archived goals retain financial records and are excluded from active goals.
@@ -35,6 +38,7 @@ Initial inspection found a fresh Flutter counter app. The implementation now use
 - Quest/achievement progress is derived from dated user activity; implementation interpretations and remaining uncertainty are recorded in `BUSINESS_RULES.md`.
 - Reference screenshots contain illustrative sample data; normal accounts must not be prefilled with it.
 - The first-goal values collected during Phase 1 profile setup are onboarding draft data only; Phase 2 pre-fills them into the goal form, and the user explicitly saves to create a goal.
+- Preset percentages are applied to currently available savings; unselected/target-capped portions remain available. No daily/weekly suggestion is invented when a goal has no deadline. See `BUSINESS_RULES.md` for calculations and migration behavior.
 
 ## Selected minimal dependencies
 

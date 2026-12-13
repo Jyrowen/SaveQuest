@@ -12,6 +12,8 @@ import 'goal_form_screen.dart';
 import 'goal_details_screen.dart';
 import 'history_screen.dart';
 import 'transaction_form_screen.dart';
+import '../widgets/savings_charts.dart';
+import '../widgets/smart_savings_widgets.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, this.onOpenQuests});
@@ -39,20 +41,11 @@ class HomeScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Total Savings',
-                style: TextStyle(
-                  color: AppColors.muted,
-                  fontFamily: 'monospace',
-                  fontSize: 12,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                formatPhp(controller.totalSavingsCentavos),
-                style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                  fontSize: 38,
-                ),
+              SavingsBalanceSummary(records: records),
+              const SizedBox(height: 14),
+              SmartSavingsInsights(
+                records: records,
+                onPlanAllocation: () => showAllocationPlanner(context),
               ),
               const SizedBox(height: 20),
               Row(

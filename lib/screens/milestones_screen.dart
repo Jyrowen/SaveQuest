@@ -5,6 +5,7 @@ import '../state/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/financial_format.dart';
 import '../widgets/financial_widgets.dart';
+import '../widgets/smart_savings_widgets.dart';
 import 'goal_details_screen.dart';
 import 'goal_form_screen.dart';
 
@@ -83,7 +84,27 @@ class _MilestonesScreenState extends State<MilestonesScreen> {
                         formatPhp(savedAcrossGoals),
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Available to allocate · ${formatPhp(controller.availableSavingsCentavos)}',
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
+                  onPressed: () => showAllocationPlanner(context),
+                  icon: const Icon(Icons.tune),
+                  label: const Text('Plan allocations'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.ink,
+                    backgroundColor: AppColors.paper,
+                    side: const BorderSide(color: AppColors.border),
+                    minimumSize: const Size.fromHeight(48),
                   ),
                 ),
               ],
@@ -101,18 +122,30 @@ class _MilestonesScreenState extends State<MilestonesScreen> {
                 )
               else
                 ...visibleGoals.map(
-                  (goal) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: GoalProgressCard(
-                      goal: goal,
-                      savedCentavos: controller.savedForGoalCentavos(goal.id),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => GoalDetailsScreen(goalId: goal.id),
-                        ),
+                  (goal) {
+                    final saved = controller.savedForGoalCentavos(goal.id);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Column(
+                        children: [
+                          GoalProgressCard(
+                            goal: goal,
+                            savedCentavos: saved,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) =>
+                                    GoalDetailsScreen(goalId: goal.id),
+                              ),
+                            ),
+                          ),
+                          GoalSavingsPlan(
+                            goal: goal,
+                            savedCentavos: saved,
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               const SizedBox(height: 4),
               OutlinedButton(

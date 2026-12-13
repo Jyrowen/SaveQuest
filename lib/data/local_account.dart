@@ -5,6 +5,7 @@ class AccountRecords {
   const AccountRecords({
     this.transactions = const [],
     this.goals = const [],
+    this.allocationMovements = const [],
     this.xpHistory = const [],
     this.completedQuestPeriods = const [],
     this.questStates = const [],
@@ -13,6 +14,7 @@ class AccountRecords {
 
   final List<SavingsTransaction> transactions;
   final List<SavingsGoal> goals;
+  final List<GoalAllocationMovement> allocationMovements;
   final List<Map<String, Object?>> xpHistory;
   final List<String> completedQuestPeriods;
   final List<QuestPeriodState> questStates;
@@ -23,13 +25,25 @@ class AccountRecords {
     (total, transaction) => total + transaction.signedAmountCentavos,
   );
 
-  int savedForGoalCentavos(String goalId) => transactions
-      .where((transaction) => transaction.goalId == goalId)
-      .fold(0, (total, transaction) => total + transaction.signedAmountCentavos);
+  int savedForGoalCentavos(String goalId) =>
+      transactions
+          .where((transaction) => transaction.goalId == goalId)
+          .fold(0, (total, transaction) => total + transaction.signedAmountCentavos) +
+      allocationMovements
+          .where((movement) => movement.goalId == goalId)
+          .fold(0, (total, movement) => total + movement.signedAmountCentavos);
+
+  int get allocatedSavingsCentavos => goals
+      .where((goal) => !goal.isArchived)
+      .fold(0, (total, goal) => total + savedForGoalCentavos(goal.id));
+
+  int get availableSavingsCentavos =>
+      totalSavingsCentavos - allocatedSavingsCentavos;
 
   AccountRecords copyWith({
     List<SavingsTransaction>? transactions,
     List<SavingsGoal>? goals,
+    List<GoalAllocationMovement>? allocationMovements,
     List<Map<String, Object?>>? xpHistory,
     List<String>? completedQuestPeriods,
     List<QuestPeriodState>? questStates,
@@ -37,6 +51,7 @@ class AccountRecords {
   }) => AccountRecords(
     transactions: transactions ?? this.transactions,
     goals: goals ?? this.goals,
+    allocationMovements: allocationMovements ?? this.allocationMovements,
     xpHistory: xpHistory ?? this.xpHistory,
     completedQuestPeriods: completedQuestPeriods ?? this.completedQuestPeriods,
     questStates: questStates ?? this.questStates,
@@ -47,6 +62,9 @@ class AccountRecords {
   Map<String, Object?> toJson() => {
     'transactions': transactions.map((item) => item.toJson()).toList(),
     'goals': goals.map((item) => item.toJson()).toList(),
+    'allocationMovements': allocationMovements
+        .map((item) => item.toJson())
+        .toList(),
     'xpHistory': xpHistory,
     'completedQuestPeriods': completedQuestPeriods,
     'questStates': questStates.map((state) => state.toJson()).toList(),
@@ -62,6 +80,9 @@ class AccountRecords {
           .map(SavingsTransaction.fromJson)
           .toList(),
       goals: _readMapList(value['goals']).map(SavingsGoal.fromJson).toList(),
+      allocationMovements: _readMapList(
+        value['allocationMovements'] ?? const [],
+      ).map(GoalAllocationMovement.fromJson).toList(),
       xpHistory: _readMapList(value['xpHistory'] ?? const []),
       completedQuestPeriods: _readStringList(
         value['completedQuestPeriods'] ?? const [],
@@ -73,6 +94,62 @@ class AccountRecords {
         value['unlockedAchievementIds'] ?? const [],
       ),
     );
+  }
+
+  AccountRecords migrateLegacyAllocations(DateTime now) {
+    final movements = [...allocationMovements];
+    var changed = false;
+    var sequence = movements.length;
+
+    void release(SavingsGoal goal, int amount, AllocationMovementSource source) {
+      if (amount <= 0) return;
+      movements.add(
+        GoalAllocationMovement(
+          id: 'legacy-${goal.id}-${sequence++}',
+          goalId: goal.id,
+          kind: AllocationMovementKind.release,
+          amountCentavos: amount,
+          date: now,
+          source: source,
+        ),
+      );
+      changed = true;
+    }
+
+    int savedFor(String goalId) =>
+        transactions
+            .where((transaction) => transaction.goalId == goalId)
+            .fold(0, (total, transaction) => total + transaction.signedAmountCentavos) +
+        movements
+            .where((movement) => movement.goalId == goalId)
+            .fold(0, (total, movement) => total + movement.signedAmountCentavos);
+
+    for (final goal in goals.where((item) => item.isArchived)) {
+      release(goal, savedFor(goal.id), AllocationMovementSource.archive);
+    }
+
+    final activeGoals = goals.where((goal) => !goal.isArchived).toList();
+    final allocated = activeGoals.fold<BigInt>(
+      BigInt.zero,
+      (total, goal) => total + BigInt.from(savedFor(goal.id)),
+    );
+    var excess = allocated - BigInt.from(totalSavingsCentavos);
+    if (excess > BigInt.zero) {
+      for (final goal in activeGoals) {
+        if (excess <= BigInt.zero) break;
+        final saved = savedFor(goal.id);
+        if (saved <= 0) continue;
+        final savedBigInt = BigInt.from(saved);
+        final adjustment = savedBigInt.compareTo(excess) < 0
+            ? savedBigInt
+            : excess;
+        final amount = adjustment.toInt();
+        release(goal, amount, AllocationMovementSource.migration);
+        excess -= adjustment;
+      }
+    }
+
+    return changed ? copyWith(allocationMovements: movements) : this;
   }
 }
 

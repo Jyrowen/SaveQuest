@@ -67,7 +67,7 @@ void main() {
     await tester.tap(find.text('Save Transaction'));
     await tester.pumpAndSettle();
     expect(controller.totalSavingsCentavos, 2025);
-    expect(find.text('₱20.25'), findsOneWidget);
+    expect(find.text('₱20.25'), findsNWidgets(2));
 
     await tester.tap(find.text('Laptop'));
     await tester.pumpAndSettle();
@@ -87,6 +87,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('View all').last);
     await tester.tap(find.text('View all').last);
     await tester.pumpAndSettle();
     expect(find.text('Allowance'), findsOneWidget);

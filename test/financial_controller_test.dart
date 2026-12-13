@@ -148,6 +148,9 @@ void main() {
     expect(records.goals.single.isArchived, isTrue);
     expect(records.transactions, hasLength(2));
     expect(controller.totalSavingsCentavos, 9999);
+    expect(controller.savedForGoalCentavos(goal.id), 0);
+    expect(controller.availableSavingsCentavos, 9999);
+    expect(records.allocationMovements.single.amountCentavos, 9999);
     await expectLater(
       controller.addTransaction(
         kind: TransactionKind.deposit,
@@ -158,6 +161,80 @@ void main() {
       ),
       throwsA(isA<AccountRepositoryException>()),
     );
+  });
+
+  test('internal allocation and release preserve total and do not award deposit XP', () async {
+    final goal = await controller.createGoal(
+      name: 'Short-term goal',
+      targetCentavos: 5000,
+    );
+    await controller.addTransaction(
+      kind: TransactionKind.deposit,
+      amountCentavos: 1000,
+      category: 'Allowance',
+      date: DateTime.now(),
+    );
+    final xpBeforeAllocation = controller.totalXp;
+    final transactionCount = controller.account!.records.transactions.length;
+
+    await expectLater(
+      controller.allocateToGoals({goal.id: 1001}),
+      throwsA(isA<AccountRepositoryException>()),
+    );
+    await controller.allocateToGoals({goal.id: 600});
+    expect(controller.totalSavingsCentavos, 1000);
+    expect(controller.availableSavingsCentavos, 400);
+    expect(controller.allocatedSavingsCentavos, 600);
+    expect(controller.savedForGoalCentavos(goal.id), 600);
+    expect(controller.totalXp, xpBeforeAllocation);
+    expect(
+      controller.account!.records.transactions,
+      hasLength(transactionCount),
+    );
+
+    await controller.releaseFromGoal(goalId: goal.id, amountCentavos: 250);
+    expect(controller.totalSavingsCentavos, 1000);
+    expect(controller.availableSavingsCentavos, 650);
+    expect(controller.savedForGoalCentavos(goal.id), 350);
+    expect(controller.totalXp, xpBeforeAllocation);
+
+    await controller.archiveGoal(goal.id);
+    expect(controller.totalSavingsCentavos, 1000);
+    expect(controller.availableSavingsCentavos, 1000);
+    expect(controller.allocatedSavingsCentavos, 0);
+    expect(controller.savedForGoalCentavos(goal.id), 0);
+
+    final restored = (await repository.restoreSession())!;
+    expect(restored.records.allocationMovements, hasLength(3));
+    expect(restored.records.totalSavingsCentavos, 1000);
+  });
+
+  test('unassigned withdrawals cannot spend goal-allocated savings', () async {
+    final goal = await controller.createGoal(
+      name: 'Protected goal',
+      targetCentavos: 10000,
+    );
+    await controller.addTransaction(
+      kind: TransactionKind.deposit,
+      amountCentavos: 1000,
+      category: 'Allowance',
+      date: DateTime.now(),
+      goalId: goal.id,
+    );
+    final before = controller.account!.records;
+
+    await expectLater(
+      controller.addTransaction(
+        kind: TransactionKind.withdrawal,
+        amountCentavos: 1,
+        category: 'Purchase',
+        date: DateTime.now(),
+      ),
+      throwsA(isA<AccountRepositoryException>()),
+    );
+    expect(controller.account!.records.transactions, before.transactions);
+    expect(controller.totalSavingsCentavos, 1000);
+    expect(controller.availableSavingsCentavos, 0);
   });
 
   test('edits and deletes recalculate totals', () async {

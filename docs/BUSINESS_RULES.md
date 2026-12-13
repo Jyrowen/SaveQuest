@@ -16,6 +16,10 @@
 - Quest reward values shown in the references: daily quests = 20 XP each; weekly quests = 100 XP each; milestones = 50 XP for Emergency Fund 50%, 50 XP for any goal at 75%, and 150 XP for the first completed goal.
 - Quest completions, XP history, started/abandoned quest state, and unlocked achievements are stored inside the owning account's records. XP is permanent once awarded and is never duplicated for the same quest period.
 - Demo data is available only through the opt-in demo account, which is stored separately from ordinary accounts. New registrations remain empty.
+- Total savings remains derived only from external deposits and withdrawals. Available savings = total savings − active goal allocations; goal allocations include goal-linked transaction balances and internal allocation movements. Internal movements are persisted separately, recorded in goal allocation history, and never become deposits/withdrawals or count toward deposit quests/charts.
+- Internal allocation cannot exceed available savings or a goal's remaining target. Releasing funds reduces that goal's allocation and increases available savings; neither operation changes total savings. Preset application is previewed and explicitly confirmed. Archiving releases the remaining goal allocation while retaining transaction/allocation history.
+- Smart Savings charts use account transaction data: seven local calendar-day ending balances, current Monday-start week's deposits/withdrawals, and available-plus-active-goal distribution. Internal movements do not change balances or appear as external chart activity.
+- Round-up uses manually entered expense values and ₱10/₱100/₱1,000 increments. It records no expense; the suggested difference becomes a deposit only after explicit confirmation that the user set it aside.
 
 ## Phase 3 progress interpretations
 
@@ -23,6 +27,9 @@
 - Deposit progress sums qualifying deposits in the current local day/week; withdrawals do not subtract from quest progress. The three-day quest counts distinct local calendar days. The weekly challenge counts completed daily quest rewards during the Monday-start week.
 - Emergency Fund progress uses 50% of that goal's target; the 75% quest uses the highest progress among non-archived goals. Review Spending completes only after start and a visit to transaction history.
 - Inferred: deposits already recorded within the eligible day/week count after a quest is started. Abandoned quests may be restarted during the same period. Completed rewards and unlocked achievements are retained if later transaction/goal edits reduce current progress.
+- Inferred: preset percentages apply to the currently available savings; priority and secondary shares are rounded down to whole centavos, target-limited excess stays available, and any unselected share remains available. Custom priority and secondary percentages may sum to less than 100%; the remainder stays available.
+- Inferred: no daily/weekly goal suggestion is shown without a deadline rather than inventing a time horizon. With a deadline, calendar days are counted inclusively through the target date; daily and weekly amounts round up to centavos.
+- Backward-compatible migration defaults missing allocation history to empty. Legacy archived goal balances receive a recorded release; if older unassigned withdrawals left active goal allocations greater than total savings, recorded migration releases reduce allocations in saved goal order until available savings is nonnegative. Original transactions remain unchanged.
 
 ## Reference copy versus implementation rules
 

@@ -1,6 +1,70 @@
 enum TransactionKind { deposit, withdrawal }
 
+enum AllocationMovementKind { allocate, release }
+
+enum AllocationMovementSource { manual, preset, archive, migration }
+
 const maxSafeCentavos = 9007199254740991;
+
+class GoalAllocationMovement {
+  const GoalAllocationMovement({
+    required this.id,
+    required this.goalId,
+    required this.kind,
+    required this.amountCentavos,
+    required this.date,
+    required this.source,
+  });
+
+  final String id;
+  final String goalId;
+  final AllocationMovementKind kind;
+  final int amountCentavos;
+  final DateTime date;
+  final AllocationMovementSource source;
+
+  int get signedAmountCentavos =>
+      kind == AllocationMovementKind.allocate
+      ? amountCentavos
+      : -amountCentavos;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'goalId': goalId,
+    'kind': kind.name,
+    'amountCentavos': amountCentavos,
+    'date': date.toIso8601String(),
+    'source': source.name,
+  };
+
+  factory GoalAllocationMovement.fromJson(Map<String, Object?> json) {
+    final kind = AllocationMovementKind.values.where(
+      (value) => value.name == json['kind'],
+    );
+    final source = AllocationMovementSource.values.where(
+      (value) => value.name == json['source'],
+    );
+    final amount = json['amountCentavos'];
+    if (json['id'] is! String ||
+        json['goalId'] is! String ||
+        kind.isEmpty ||
+        source.isEmpty ||
+        amount is! int ||
+        amount <= 0 ||
+        amount > maxSafeCentavos ||
+        json['date'] is! String) {
+      throw const FormatException('A saved goal allocation is invalid.');
+    }
+    return GoalAllocationMovement(
+      id: json['id']! as String,
+      goalId: json['goalId']! as String,
+      kind: kind.first,
+      amountCentavos: amount,
+      date: DateTime.parse(json['date']! as String),
+      source: source.first,
+    );
+  }
+}
 
 class SavingsTransaction {
   const SavingsTransaction({

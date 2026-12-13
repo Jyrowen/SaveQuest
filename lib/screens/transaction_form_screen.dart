@@ -114,9 +114,19 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     final controller = context.watch<AppController>();
     final account = controller.account!;
     final currentTransaction = widget.transaction;
-    final totalWithoutCurrent =
-        account.records.totalSavingsCentavos -
-        (currentTransaction?.signedAmountCentavos ?? 0);
+    final oldGoalIsArchived = currentTransaction?.goalId != null &&
+        account.records.goals.any(
+          (goal) =>
+              goal.id == currentTransaction!.goalId && goal.isArchived,
+        );
+    final transactionContributionToAvailable =
+        currentTransaction == null ||
+            (currentTransaction.goalId != null && !oldGoalIsArchived)
+        ? 0
+        : currentTransaction.signedAmountCentavos;
+    final availableWithoutCurrent =
+        account.records.availableSavingsCentavos -
+        transactionContributionToAvailable;
     final goalSavingsWithoutCurrent = _goalId == null
         ? 0
         : account.records.savedForGoalCentavos(_goalId!) -
@@ -169,7 +179,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                     if (_kind == TransactionKind.withdrawal) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'Available savings: ${formatPhp(totalWithoutCurrent)}',
+                        'Available savings: ${formatPhp(availableWithoutCurrent)}',
                         style: const TextStyle(
                           color: AppColors.muted,
                           fontSize: 12,

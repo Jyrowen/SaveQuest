@@ -124,6 +124,31 @@ void main() {
     expect(find.text('Use at least 8 characters.'), findsOneWidget);
   });
 
+  testWidgets('auth back arrows return to Welcome without changing state', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(393, 895));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(SaveQuestApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Log In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome Back'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your money goals, made achievable.'), findsOneWidget);
+    expect(controller.phase, AppPhase.welcome);
+
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create Account'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your money goals, made achievable.'), findsOneWidget);
+    expect(controller.phase, AppPhase.welcome);
+  });
+
   testWidgets('cold startup keeps splash visible for at least 1.2 seconds', (
     tester,
   ) async {

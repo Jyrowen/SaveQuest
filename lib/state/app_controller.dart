@@ -28,6 +28,10 @@ class AppController extends ChangeNotifier {
   LocalAccount? get account => _account;
   int get totalSavingsCentavos =>
       _account?.records.totalSavingsCentavos ?? 0;
+  int get availableSavingsCentavos =>
+      _account?.records.availableSavingsCentavos ?? 0;
+  int get allocatedSavingsCentavos =>
+      _account?.records.allocatedSavingsCentavos ?? 0;
   int get totalXp => _account?.records.xpHistory.fold<int>(
         0,
         (total, entry) => total + (entry['xp'] is int ? entry['xp']! as int : 0),
@@ -176,7 +180,8 @@ class AppController extends ChangeNotifier {
 
   Future<void> openDemoAccount() async {
     final demoAccount = await _repository.openDemoAccount();
-    final records = _questEngine.reconcile(demoAccount.records, _clock());
+    final migrated = demoAccount.records.migrateLegacyAllocations(_clock());
+    final records = _questEngine.reconcile(migrated, _clock());
     await _repository.saveRecords(accountId: demoAccount.id, records: records);
     _account = demoAccount.copyWith(records: records);
     _phase = AppPhase.authenticated;
@@ -246,6 +251,103 @@ class AppController extends ChangeNotifier {
     await _saveRecords(account, account.records.copyWith(goals: goals));
   }
 
+  Future<void> allocateToGoals(
+    Map<String, int> allocations, {
+    AllocationMovementSource source = AllocationMovementSource.manual,
+  }) async {
+    final account = _requireAccount();
+    final requested = allocations.entries
+        .where((entry) => entry.value > 0)
+        .toList();
+    if (requested.isEmpty || allocations.values.any((amount) => amount < 0)) {
+      throw const AccountRepositoryException(
+        'Choose a positive amount to allocate.',
+      );
+    }
+    final totalRequested = requested.fold<BigInt>(
+      BigInt.zero,
+      (total, entry) => total + BigInt.from(entry.value),
+    );
+    if (totalRequested > BigInt.from(account.records.availableSavingsCentavos)) {
+      throw const AccountRepositoryException(
+        'This allocation exceeds available savings.',
+      );
+    }
+
+    final movements = <GoalAllocationMovement>[];
+    for (final entry in requested) {
+      final goal = account.records.goals.where((item) => item.id == entry.key);
+      if (goal.isEmpty ||
+          goal.first.isArchived ||
+          goal.first.isPaused ||
+          entry.value > goal.first.targetCentavos -
+              account.records.savedForGoalCentavos(entry.key)) {
+        throw const AccountRepositoryException(
+          'Choose active, incomplete goals and stay within each target.',
+        );
+      }
+      if (entry.value > maxSafeCentavos) {
+        throw const AccountRepositoryException(
+          'The allocation amount is too large to represent safely.',
+        );
+      }
+      movements.add(
+        GoalAllocationMovement(
+          id: _newId(),
+          goalId: entry.key,
+          kind: AllocationMovementKind.allocate,
+          amountCentavos: entry.value,
+          date: _clock(),
+          source: source,
+        ),
+      );
+    }
+    final records = account.records.copyWith(
+      allocationMovements: [
+        ...account.records.allocationMovements,
+        ...movements,
+      ],
+    );
+    _validateBalances(records);
+    await _saveRecords(account, records);
+  }
+
+  Future<void> releaseFromGoal({
+    required String goalId,
+    required int amountCentavos,
+  }) async {
+    final account = _requireAccount();
+    final goals = account.records.goals.where((goal) => goal.id == goalId);
+    if (goals.isEmpty || goals.first.isArchived) {
+      throw const AccountRepositoryException(
+        'Choose an active savings goal.',
+      );
+    }
+    final saved = account.records.savedForGoalCentavos(goalId);
+    if (amountCentavos <= 0 ||
+        amountCentavos > saved ||
+        amountCentavos > maxSafeCentavos) {
+      throw const AccountRepositoryException(
+        'Enter an amount no greater than the goal allocation.',
+      );
+    }
+    final records = account.records.copyWith(
+      allocationMovements: [
+        ...account.records.allocationMovements,
+        GoalAllocationMovement(
+          id: _newId(),
+          goalId: goalId,
+          kind: AllocationMovementKind.release,
+          amountCentavos: amountCentavos,
+          date: _clock(),
+          source: AllocationMovementSource.manual,
+        ),
+      ],
+    );
+    _validateBalances(records);
+    await _saveRecords(account, records);
+  }
+
   Future<void> archiveGoal(String goalId) async {
     final account = _requireAccount();
     var found = false;
@@ -257,7 +359,26 @@ class AppController extends ChangeNotifier {
     if (!found) {
       throw const AccountRepositoryException('Savings goal could not be found.');
     }
-    await _saveRecords(account, account.records.copyWith(goals: goals));
+    final saved = account.records.savedForGoalCentavos(goalId);
+    final movements = saved <= 0
+        ? account.records.allocationMovements
+        : [
+            ...account.records.allocationMovements,
+            GoalAllocationMovement(
+              id: _newId(),
+              goalId: goalId,
+              kind: AllocationMovementKind.release,
+              amountCentavos: saved,
+              date: _clock(),
+              source: AllocationMovementSource.archive,
+            ),
+          ];
+    final records = account.records.copyWith(
+      goals: goals,
+      allocationMovements: movements,
+    );
+    _validateBalances(records);
+    await _saveRecords(account, records);
   }
 
   Future<void> addTransaction({
@@ -372,7 +493,8 @@ class AppController extends ChangeNotifier {
 
   Future<LocalAccount?> _reconcileAccount(LocalAccount? account) async {
     if (account == null) return null;
-    final records = _questEngine.reconcile(account.records, _clock());
+    final migrated = account.records.migrateLegacyAllocations(_clock());
+    final records = _questEngine.reconcile(migrated, _clock());
     if (identical(records, account.records)) return account;
     await _repository.saveRecords(accountId: account.id, records: records);
     return account.copyWith(records: records);
@@ -444,7 +566,8 @@ class AppController extends ChangeNotifier {
         'This change exceeds the safe savings amount limit.',
       );
     }
-    for (final goal in records.goals) {
+    var allocated = BigInt.zero;
+    for (final goal in records.goals.where((item) => !item.isArchived)) {
       final saved = records.savedForGoalCentavos(goal.id);
       if (saved < 0) {
         throw AccountRepositoryException(
@@ -457,6 +580,12 @@ class AppController extends ChangeNotifier {
           '${goal.name} savings exceed the safe amount limit.',
         );
       }
+      allocated += BigInt.from(saved);
+    }
+    if (allocated > BigInt.from(records.totalSavingsCentavos)) {
+      throw const AccountRepositoryException(
+        'This change would make available savings negative.',
+      );
     }
   }
 
