@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import '../utils/money_input.dart';
 
 class LabeledTextField extends StatelessWidget {
   const LabeledTextField({
@@ -14,6 +15,7 @@ class LabeledTextField extends StatelessWidget {
     this.prefixText,
     this.textCapitalization = TextCapitalization.none,
     this.textInputAction,
+    this.moneyInput = false,
   });
 
   final String label;
@@ -25,6 +27,7 @@ class LabeledTextField extends StatelessWidget {
   final String? prefixText;
   final TextCapitalization textCapitalization;
   final TextInputAction? textInputAction;
+  final bool moneyInput;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -39,16 +42,74 @@ class LabeledTextField extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 8),
-      TextFormField(
-        controller: controller,
-        validator: validator,
-        keyboardType: keyboardType,
-        obscureText: obscureText,
-        textCapitalization: textCapitalization,
-        textInputAction: textInputAction,
-        decoration: InputDecoration(hintText: hint, prefixText: prefixText),
-      ),
+      if (moneyInput)
+        MoneyTextFormField(
+          controller: controller,
+          validator: validator,
+          decoration: InputDecoration(hintText: hint, prefixText: prefixText),
+        )
+      else
+        TextFormField(
+          controller: controller,
+          validator: validator,
+          keyboardType: keyboardType,
+          obscureText: obscureText,
+          textCapitalization: textCapitalization,
+          textInputAction: textInputAction,
+          decoration: InputDecoration(hintText: hint, prefixText: prefixText),
+        ),
     ],
+  );
+}
+
+class MoneyTextFormField extends StatefulWidget {
+  const MoneyTextFormField({
+    super.key,
+    required this.controller,
+    required this.decoration,
+    this.validator,
+    this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final InputDecoration decoration;
+  final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  State<MoneyTextFormField> createState() => _MoneyTextFormFieldState();
+}
+
+class _MoneyTextFormFieldState extends State<MoneyTextFormField> {
+  final _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_handleFocusChange);
+  }
+
+  @override
+  void dispose() {
+    _focusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus) normalizeMoneyController(widget.controller);
+  }
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: widget.controller,
+    focusNode: _focusNode,
+    validator: widget.validator,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    inputFormatters: const [MoneyInputFormatter()],
+    onChanged: widget.onChanged,
+    decoration: widget.decoration,
   );
 }
 

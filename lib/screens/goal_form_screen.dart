@@ -57,7 +57,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
     _nameController.text = account.firstGoalDraftName ?? '';
     final draftTarget = account.firstGoalDraftTargetCentavos;
     if (draftTarget != null) {
-      _targetController.text = formatPhp(draftTarget).replaceFirst('₱', '');
+      _targetController.text = formatMoneyInput(draftTarget);
     }
   }
 
@@ -73,6 +73,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
   }
 
   Future<void> _save() async {
+    normalizeMoneyController(_targetController);
     if (!_formKey.currentState!.validate()) return;
     final targetCentavos = parseCentavos(_targetController.text)!;
     setState(() {
@@ -142,6 +143,7 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
+                    moneyInput: true,
                     validator: (value) {
                       final amount = value == null ? null : parseCentavos(value);
                       return amount == null || amount <= 0
@@ -214,7 +216,6 @@ class _GoalFormScreenState extends State<GoalFormScreen> {
   );
 
   String _amountForInput(int centavos) {
-    final value = formatPhp(centavos).replaceFirst('₱', '');
-    return value;
+    return formatMoneyInput(centavos);
   }
 }

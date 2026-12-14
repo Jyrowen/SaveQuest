@@ -178,10 +178,9 @@ class _RoundUpCalculatorState extends State<RoundUpCalculator> {
             ),
           ),
           const SizedBox(height: 12),
-          TextField(
+          MoneyTextFormField(
             key: const Key('round-up-expense'),
             controller: _expenseController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Expense amount',
               prefixText: '₱ ',
@@ -810,9 +809,8 @@ class _GoalMovementSheetState extends State<_GoalMovementSheet> {
             ),
           ],
           const SizedBox(height: 14),
-          TextField(
+          MoneyTextFormField(
             controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Amount',
               prefixText: '₱ ',
@@ -836,6 +834,7 @@ class _GoalMovementSheetState extends State<_GoalMovementSheet> {
   }
 
   Future<void> _save() async {
+    normalizeMoneyController(_amountController);
     final amount = parseCentavos(_amountController.text);
     if (amount == null || amount <= 0) {
       setState(() => _errorMessage = 'Enter a valid amount greater than zero.');

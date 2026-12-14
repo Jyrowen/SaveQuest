@@ -5,6 +5,7 @@
 - **Phase 2:** Complete. Home, transactions/history, and savings goals use persistent structured records and integer-centavo calculations.
 - **Phase 3:** Complete. All nine quests, progress and period handling, persistent XP/levels/history, five achievements, detail overlays, history/goals/deposit actions, and isolated opt-in demo data are implemented.
 - **Smart Savings enhancement:** Complete. Home shows total, available, and goal-allocated savings; users can allocate/release funds, preview goal plans, view savings suggestions and three data-driven charts, and confirm round-up deposits.
+- **Currency input refinement:** Shared PHP amount fields insert thousands separators while preserving editing and cursor behavior, accept formatted pasted values, and normalize valid amounts to two decimal places on blur/submission. Parsing accepts grouped values; existing transaction and goal amounts use the shared input formatter, while displays continue to use the PHP currency formatter.
 - **Persistence/security:** SharedPreferences stores versioned JSON through a repository. Passwords are stored only as salted PBKDF2-HMAC-SHA256 hashes; local-only authentication is an academic prototype, not production credential storage.
 - **Goal onboarding:** Optional profile goal values remain drafts until a user explicitly saves a goal; the saved draft pre-fills the Phase 2 goal form.
 - **Dependencies:** Phase 3 added none. Existing dependencies: `shared_preferences ^2.5.6`, `provider ^6.1.6`, `cryptography ^2.9.0`, `cryptography_flutter ^2.3.4`, and `material_ui ^1.13.0`.
@@ -27,7 +28,8 @@
 ## Validation
 
 - `flutter analyze` — passed; no issues found.
-- `flutter test` — passed; all 40 tests.
+- `flutter test` — passed; all 44 tests.
+- Currency input tests cover grouping, cursor/selection behavior, separator deletion, pasted values, over-precision validation, normalization, and focus loss.
 - Focused Smart Savings flows and financial invariants are covered by tests, including migration, allocation caps/rounding, suggestions, chart calculations, round-up confirmation, and reward consistency.
 - No dependencies were added. No web build or Android tooling was run.
 

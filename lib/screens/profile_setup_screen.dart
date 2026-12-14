@@ -64,6 +64,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   Future<void> _finish({bool skipGoal = false}) async {
+    normalizeMoneyController(_targetController);
     _skipGoalValidation = skipGoal;
     final isValid = _formKey.currentState!.validate();
     _skipGoalValidation = false;
@@ -138,6 +139,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      moneyInput: true,
                       validator: _validateTarget,
                     ),
                     FormError(message: _errorMessage),

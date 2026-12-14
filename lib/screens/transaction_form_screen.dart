@@ -72,6 +72,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   }
 
   Future<void> _save() async {
+    normalizeMoneyController(_amountController);
     if (!_formKey.currentState!.validate()) return;
     final amountCentavos = parseCentavos(_amountController.text)!;
     setState(() {
@@ -169,6 +170,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
+                      moneyInput: true,
                       validator: (value) {
                         final amount = value == null ? null : parseCentavos(value);
                         return amount == null || amount <= 0
@@ -298,7 +300,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   }
 
   String _amountForInput(int centavos) {
-    return formatPhp(centavos).replaceFirst('₱', '');
+    return formatMoneyInput(centavos);
   }
 }
 
